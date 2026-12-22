@@ -15,31 +15,30 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Find and extract V2 project ZIP
+      - name: Extract V2 project
         shell: bash
         run: |
           set -euo pipefail
 
-          ZIP_FILE="$(find . -maxdepth 1 -type f \
-            -iname 'JVC-USB-Diagnostic-V2-Source.zip' \
-            -print -quit)"
+          ZIP_FILE="JVC-USB-Diagnostic-V2-Source.zip"
 
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: JVC-USB-Diagnostic-V2-Source.zip not found in repository root."
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: $ZIP_FILE not found in repository root."
             exit 1
           fi
 
-          echo "Extracting: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -d .
 
-          if [ ! -f settings.gradle ] || [ ! -f app/build.gradle ]; then
-            echo "ERROR: Android project files were not found after extraction."
-            exit 1
-          fi
+          test -f settings.gradle
+          test -f app/build.gradle
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -47,11 +46,28 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          if [ ! -f "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1)"
+          fi
+
+          if [ -z "$SDKMANAGER" ] || [ ! -f "$SDKMANAGER" ]; then
+            echo "ERROR: Android sdkmanager not found."
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --licenses || true
+
+          "$SDKMANAGER" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -63,8 +79,10 @@ jobs:
 
       - name: Verify APK
         run: |
-          test -s app/build/outputs/apk/debug/app-debug.apk
-          echo "APK successfully generated."
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          ls -lh "$APK"
 
       - name: Upload V2 APK
         uses: actions/upload-artifact@v4
