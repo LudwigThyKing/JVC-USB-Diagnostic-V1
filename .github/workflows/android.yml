@@ -1,10 +1,11 @@
-name: Build JVC USB Diagnostic V2.8 APK
+
+name: Build JVC USB Diagnostic V2.8.1 APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'JVC-USB-Diagnostic-V2.8-Source.zip'
+      - 'JVC-USB-Diagnostic-V2.8.1-Source.zip'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -18,43 +19,44 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+        uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
       - name: Set up Gradle 8.7
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Verify and extract V2.8 source archive
+      - name: Verify and extract V2.8.1 source archive
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="JVC-USB-Diagnostic-V2.8-Source.zip"
+          ARCHIVE="JVC-USB-Diagnostic-V2.8.1-Source.zip"
           if [[ ! -f "$ARCHIVE" ]]; then
             echo "ERROR: $ARCHIVE was not found in the repository root."
             exit 1
           fi
           unzip -tq "$ARCHIVE"
-          BUILD_DIR="$RUNNER_TEMP/jvc-usb-diagnostic-v2.8"
+          BUILD_DIR="$RUNNER_TEMP/jvc-usb-diagnostic-v2.8.1"
           mkdir -p "$BUILD_DIR"
           unzip -q "$ARCHIVE" -d "$BUILD_DIR"
           test -f "$BUILD_DIR/settings.gradle"
           test -f "$BUILD_DIR/build.gradle"
           test -f "$BUILD_DIR/app/build.gradle"
           test -f "$BUILD_DIR/app/src/main/AndroidManifest.xml"
+          grep -F 'version="1.0"' "$BUILD_DIR/app/src/main/res/xml/accessory_filter.xml"
           echo "BUILD_DIR=$BUILD_DIR" >> "$GITHUB_ENV"
-          echo "V2.8 source archive passed ZIP and project-structure checks."
+          echo "V2.8.1 source archive and USB accessory filter verified."
 
       - name: Build debug APK
         shell: bash
@@ -66,18 +68,18 @@ jobs:
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
           printf '%s\n' "$BADGING"
           grep -F "package: name='com.vf.jvcdiagnostic'" <<<"$BADGING"
-          grep -F "application-label:'JVC USB Diagnostic V2.8'" <<<"$BADGING"
-          grep -F "versionName='2.8'" <<<"$BADGING"
+          grep -F "application-label:'JVC USB Diagnostic V2.8.1'" <<<"$BADGING"
+          grep -F "versionName='2.8.1'" <<<"$BADGING"
           mkdir -p release
-          cp "$APK" release/JVC-USB-Diagnostic-V2.8-debug.apk
-          sha256sum release/JVC-USB-Diagnostic-V2.8-debug.apk | tee release/SHA256SUMS.txt
+          cp "$APK" release/JVC-USB-Diagnostic-V2.8.1-debug.apk
+          sha256sum release/JVC-USB-Diagnostic-V2.8.1-debug.apk | tee release/SHA256SUMS.txt
 
-      - name: Upload V2.8 APK
+      - name: Upload V2.8.1 APK
         uses: actions/upload-artifact@v4
         with:
-          name: JVC-USB-Diagnostic-V2.8-APK
+          name: JVC-USB-Diagnostic-V2.8.1-APK
           path: |
-            release/JVC-USB-Diagnostic-V2.8-debug.apk
+            release/JVC-USB-Diagnostic-V2.8.1-debug.apk
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
@@ -86,10 +88,11 @@ jobs:
         if: success()
         run: |
           {
-            echo '## JVC USB Diagnostic V2.8'
+            echo '## JVC USB Diagnostic V2.8.1'
             echo ''
             echo '- Source ZIP: verified'
+            echo '- USB accessory filter: exact version 1.0'
             echo '- Android project: assembled successfully'
-            echo '- APK: `JVC-USB-Diagnostic-V2.8-debug.apk`'
+            echo '- APK: JVC-USB-Diagnostic-V2.8.1-debug.apk'
             echo '- Build toolchain: JDK 17 / Gradle 8.7 / Android Gradle Plugin 8.6.1'
           } >> "$GITHUB_STEP_SUMMARY"
