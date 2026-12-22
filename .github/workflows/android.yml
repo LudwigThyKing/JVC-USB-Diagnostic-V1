@@ -1,4 +1,4 @@
-name: Build JVC USB Diagnostic V2.2
+name: Build JVC USB Diagnostic V2.3
 
 on:
   workflow_dispatch:
@@ -14,20 +14,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract V2.2 project ZIP
+      - name: Extract V2.3 source
         shell: bash
         run: |
           set -euo pipefail
 
-          ZIP_FILE="JVC-USB-Diagnostic-V2.2-Source.zip"
+          ZIP_FILE="JVC-USB-Diagnostic-V2.3-Source.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
             echo "ERROR: $ZIP_FILE not found in repository root."
@@ -38,7 +34,7 @@ jobs:
           unzip -t "$ZIP_FILE"
           unzip -o "$ZIP_FILE" -d .
 
-          PROJECT_DIR="JVC-USB-Diagnostic-V2.2"
+          PROJECT_DIR="JVC-USB-Diagnostic-V2.3"
 
           test -f "$PROJECT_DIR/settings.gradle"
           test -f "$PROJECT_DIR/app/build.gradle"
@@ -51,22 +47,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
 
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" \
-            -type f -name sdkmanager -print -quit 2>/dev/null || true)"
+          sdkmanager --licenses </dev/null || true
 
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: Android sdkmanager not found."
-            exit 1
-          fi
-
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-
-          "$SDKMANAGER" \
+          sdkmanager \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
@@ -76,28 +67,25 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build V2.2 APK
-        shell: bash
+      - name: Build V2.3 APK
         run: |
           gradle --no-daemon --stacktrace \
             -p "$PROJECT_DIR" clean assembleDebug
 
-      - name: Verify V2.2 APK
+      - name: Verify APK
         shell: bash
         run: |
+          set -euo pipefail
+
           APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
 
-          if [ ! -s "$APK" ]; then
-            echo "ERROR: APK missing or empty."
-            exit 1
-          fi
-
+          test -s "$APK"
           ls -lh "$APK"
 
-      - name: Upload V2.2 APK
+      - name: Upload V2.3 APK
         uses: actions/upload-artifact@v4
         with:
-          name: JVC-USB-Diagnostic-V2.2-APK
-          path: JVC-USB-Diagnostic-V2.2/app/build/outputs/apk/debug/app-debug.apk
+          name: JVC-USB-Diagnostic-V2.3-APK
+          path: JVC-USB-Diagnostic-V2.3/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
