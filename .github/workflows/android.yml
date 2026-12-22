@@ -1,5 +1,5 @@
 
-name: Build JVC USB Diagnostic V2.6
+name: Build JVC USB Diagnostic V2.7
 
 on:
   workflow_dispatch:
@@ -18,19 +18,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract V2.6 source
+      - name: Extract V2.7 source archive
         shell: bash
         run: |
           set -euo pipefail
-          ZIP_FILE="JVC-USB-Diagnostic-V2.6-Source.zip"
+          ZIP_FILE="JVC-USB-Diagnostic-V2.7-Source.zip"
           test -s "$ZIP_FILE"
           unzip -t "$ZIP_FILE"
           unzip -o "$ZIP_FILE" -d .
-
-          PROJECT_DIR="JVC-USB-Diagnostic-V2.6"
+          PROJECT_DIR="JVC-USB-Diagnostic-V2.7"
           test -f "$PROJECT_DIR/settings.gradle"
           test -f "$PROJECT_DIR/app/build.gradle"
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Set up Java 17
@@ -45,20 +43,17 @@ jobs:
           packages: 'platform-tools'
 
       - name: Install Android SDK packages
-        run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build V2.6 APK
-        run: |
-          gradle --no-daemon --stacktrace \
-            -p "$PROJECT_DIR" clean assembleDebug
+      - name: Build V2.7 APK
+        run: gradle --no-daemon --stacktrace -p "$PROJECT_DIR" clean assembleDebug
 
-      - name: Verify APK
+      - name: Verify APK exists
         shell: bash
         run: |
           set -euo pipefail
@@ -66,10 +61,10 @@ jobs:
           test -s "$APK"
           ls -lh "$APK"
 
-      - name: Upload V2.6 APK
+      - name: Upload V2.7 APK
         uses: actions/upload-artifact@v4
         with:
-          name: JVC-USB-Diagnostic-V2.6-APK
-          path: JVC-USB-Diagnostic-V2.6/app/build/outputs/apk/debug/app-debug.apk
+          name: JVC-USB-Diagnostic-V2.7-APK
+          path: JVC-USB-Diagnostic-V2.7/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
