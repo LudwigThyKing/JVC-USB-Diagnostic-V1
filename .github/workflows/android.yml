@@ -1,1 +1,80 @@
+name: Build JVC USB Diagnostic V1 APK
 
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jvc-usb-diagnostic-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build JVC USB Diagnostic V1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android SDK 35 packages
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses >/dev/null || true
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Locate and validate JVC Diagnostic project
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROJECT_DIR=""
+          if [ -f settings.gradle ] || [ -f settings.gradle.kts ]; then
+            PROJECT_DIR="."
+          else
+            ZIP_FILE=""
+            for candidate in JVC-USB-Diagnostic-V1-Source.zip JVC-USB-Diagnostic-V1.zip; do
+              if [ -f "$candidate" ]; then ZIP_FILE="$candidate"; break; fi
+            done
+            if [ -z "$ZIP_FILE" ]; then ZIP_FILE="$(find . -maxdepth 2 -type f -name '*.zip' ! -path './.git/*' -print -quit || true)"; fi
+            if [ -z "$ZIP_FILE" ]; then echo 'ERROR: No Gradle project or JVC source ZIP found.'; ls -la; exit 1; fi
+            mkdir -p source
+            unzip -q "$ZIP_FILE" -d source
+            SETTINGS_FILE="$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)"
+            if [ -z "$SETTINGS_FILE" ]; then echo 'ERROR: Gradle settings file missing.'; find source -maxdepth 5 -type f | sort; exit 1; fi
+            PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
+          fi
+          if [ ! -f "$PROJECT_DIR/app/build.gradle" ] && [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then echo 'ERROR: App Gradle file missing.'; exit 1; fi
+          test -f "$PROJECT_DIR/app/src/main/AndroidManifest.xml" || { echo 'ERROR: Manifest missing.'; exit 1; }
+          test -f "$PROJECT_DIR/app/src/main/java/com/vf/jvcdiagnostic/MainActivity.java" || { echo 'ERROR: MainActivity missing.'; exit 1; }
+          test -f "$PROJECT_DIR/app/src/main/res/xml/accessory_filter.xml" || { echo 'ERROR: Accessory filter missing.'; exit 1; }
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+      - name: Build JVC USB Diagnostic debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle --no-daemon --stacktrace clean assembleDebug
+      - name: Verify generated APK
+        run: |
+          set -euo pipefail
+          APK_PATH="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK_PATH" || { echo "ERROR: APK missing: $APK_PATH"; exit 1; }
+          ls -lh "$APK_PATH"
+      - name: Upload JVC USB Diagnostic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JVC-USB-Diagnostic-V1-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
